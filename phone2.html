@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Прототип симулятора балансу</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel-2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --line: #334155;
+      --accent: #38bdf8;
+      --good: #14532d;
+      --mid: #713f12;
+      --bad: #7f1d1d;
+      --good-b: #22c55e;
+      --mid-b: #f59e0b;
+      --bad-b: #ef4444;
+      --input: #0b1220;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(180deg, #0b1220 0%, #0f172a 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+    }
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 22px;
+      line-height: 1.5;
+      max-width: 1000px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #cbd5e1;
+      color: #111827;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 2.1fr 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 20px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 980px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: rgba(31, 41, 55, 0.7);
+      position: sticky;
+      top: 0;
+    }
+    td.label {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    input[type="number"] {
+      width: 100%;
+      min-width: 90px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: var(--input);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .row-tag {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .good { background: rgba(20, 83, 45, 0.35); color: #bbf7d0; border-color: rgba(34,197,94,0.4); }
+    .mid  { background: rgba(113, 63, 18, 0.35); color: #fde68a; border-color: rgba(245,158,11,0.4); }
+    .bad  { background: rgba(127, 29, 29, 0.35); color: #fecaca; border-color: rgba(239,68,68,0.4); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .stat {
+      background: rgba(31, 41, 55, 0.7);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .stat .label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .stat .value {
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .ranking {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .ranking li {
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+    .footer-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .formula {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+      color: #bae6fd;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    @media (max-width: 1080px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Прототип симулятора балансу</h1>
+    <div class="subtitle">
+      Це демонстраційний прототип для тестування ідеї. Тут можна вручну змінювати бали, кількість уражень, ймовірність успіху та умовну складність дії. Прототип одночасно показує простий підрахунок балів і натяк на баланс системи — що стає найвигіднішим за поточних параметрів.
+    </div>
+
+    <div class="toolbar">
+      <button id="resetBtn">Скинути до базових значень</button>
+      <button id="demoBtn" class="secondary">Заповнити тестовим сценарієм</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Таблиця цілей</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ціль</th>
+                <th>Бали за ціль</th>
+                <th>Кількість уражень</th>
+                <th>Ймовірність успіху</th>
+                <th>Складність / вартість</th>
+                <th>Сума балів</th>
+                <th>Ефективність</th>
+                <th>Оцінка</th>
+              </tr>
+            </thead>
+            <tbody id="targetBody"></tbody>
+          </table>
+        </div>
+        <div class="formula">
+          <strong>Логіка прототипу:</strong><br>
+          ✓ <strong>Сума балів</strong> = бали × кількість уражень<br>
+          ✓ <strong>Ефективність</strong> = (бали × ймовірність) / складність<br>
+          Це не “істина”, а лише перша проста модель, яка дозволяє побачити потенційні перекоси.
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="card">
+          <h2>Підсумки</h2>
+          <div class="stat">
+            <div class="label">Загальна сума набраних балів</div>
+            <div class="value" id="totalPoints">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">Найвигідніша ціль</div>
+            <div class="value" id="bestTarget">—</div>
+            <div class="small" id="bestTargetDetails"></div>
+          </div>
+          <div class="stat">
+            <div class="label">Найменш вигідна ціль</div>
+            <div class="value" id="worstTarget">—</div>
+            <div class="small" id="worstTargetDetails"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Рейтинг за ефективністю</h2>
+          <ol id="ranking" class="ranking"></ol>
+        </div>
+
+        <div class="card">
+          <h2>Автоматичний висновок</h2>
+          <div id="summary" class="small"></div>
+          <div class="footer-note">
+            Ідея цього блоку — не дати “правильну відповідь”, а швидко показати, що система стимулює за поточної конфігурації.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultData = [
+      { id: 'infantry', name: 'Піхота', points: 6, count: 10, probability: 0.85, cost: 1 },
+      { id: 'pickup', name: 'Автомобіль / пікап', points: 10, count: 3, probability: 0.7, cost: 1.5 },
+      { id: 'ifv', name: 'ББМ', points: 18, count: 2, probability: 0.5, cost: 2.5 },
+      { id: 'tank', name: 'Танк', points: 40, count: 1, probability: 0.25, cost: 4 },
+      { id: 'artillery', name: 'Артилерія / гармата', points: 24, count: 2, probability: 0.45, cost: 3 },
+      { id: 'mlrs', name: 'РСЗВ', points: 50, count: 0, probability: 0.18, cost: 4.5 },
+      { id: 'depot', name: 'Склад / логістика', points: 30, count: 1, probability: 0.35, cost: 3 },
+      { id: 'uavcrew', name: 'Розрахунок БПЛА / оператори', points: 14, count: 2, probability: 0.6, cost: 2 }
+    ];
+
+    const demoCounts = {
+      infantry: 14,
+      pickup: 4,
+      ifv: 3,
+      tank: 1,
+      artillery: 2,
+      mlrs: 1,
+      depot: 1,
+      uavcrew: 3
+    };
+
+    let data = loadState();
+
+    const targetBody = document.getElementById('targetBody');
+    const totalPointsEl = document.getElementById('totalPoints');
+    const bestTargetEl = document.getElementById('bestTarget');
+    const bestTargetDetailsEl = document.getElementById('bestTargetDetails');
+    const worstTargetEl = document.getElementById('worstTarget');
+    const worstTargetDetailsEl = document.getElementById('worstTargetDetails');
+    const rankingEl = document.getElementById('ranking');
+    const summaryEl = document.getElementById('summary');
+
+    function cloneDefaults() {
+      return JSON.parse(JSON.stringify(defaultData));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('balance-simulator-v1');
+        if (!raw) return cloneDefaults();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length !== defaultData.length) return cloneDefaults();
+        return parsed.map((row, index) => ({
+          ...defaultData[index],
+          ...row
+        }));
+      } catch {
+        return cloneDefaults();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem('balance-simulator-v1', JSON.stringify(data));
+    }
+
+    function numberInput(value, step, min, max, field, rowIndex) {
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.value = value;
+      input.step = step;
+      if (min !== undefined) input.min = min;
+      if (max !== undefined) input.max = max;
+      input.addEventListener('input', (e) => {
+        let val = parseFloat(e.target.value);
+        if (Number.isNaN(val)) val = 0;
+        if (min !== undefined && val < min) val = min;
+        if (max !== undefined && val > max) val = max;
+        data[rowIndex][field] = val;
+        saveState();
+        render();
+      });
+      return input;
+    }
+
+    function calcTotal(row) {
+      return row.points * row.count;
+    }
+
+    function calcEfficiency(row) {
+      const safeCost = row.cost <= 0 ? 0.01 : row.cost;
+      return (row.points * row.probability) / safeCost;
+    }
+
+    function getRatingClass(eff) {
+      if (eff >= 6) return { cls: 'good', label: 'Дуже вигідно' };
+      if (eff >= 3) return { cls: 'mid', label: 'Середньо' };
+      return { cls: 'bad', label: 'Слабо вигідно' };
+    }
+
+    function renderTable() {
+      targetBody.innerHTML = '';
+      data.forEach((row, index) => {
+        const tr = document.createElement('tr');
+
+        const total = calcTotal(row);
+        const efficiency = calcEfficiency(row);
+        const rating = getRatingClass(efficiency);
+
+        const nameTd = document.createElement('td');
+        nameTd.className = 'label';
+        nameTd.textContent = row.name;
+
+        const pointsTd = document.createElement('td');
+        pointsTd.appendChild(numberInput(row.points, '1', 0, 9999, 'points', index));
+
+        const countTd = document.createElement('td');
+        countTd.appendChild(numberInput(row.count, '1', 0, 9999, 'count', index));
+
+        const probTd = document.createElement('td');
+        probTd.appendChild(numberInput(row.probability, '0.01', 0, 1, 'probability', index));
+
+        const costTd = document.createElement('td');
+        costTd.appendChild(numberInput(row.cost, '0.1', 0.1, 999, 'cost', index));
+
+        const totalTd = document.createElement('td');
+        totalTd.textContent = total.toFixed(1).replace('.0', '');
+
+        const effTd = document.createElement('td');
+        effTd.textContent = efficiency.toFixed(2);
+
+        const ratingTd = document.createElement('td');
+        const tag = document.createElement('span');
+        tag.className = `row-tag ${rating.cls}`;
+        tag.textContent = rating.label;
+        ratingTd.appendChild(tag);
+
+        tr.append(nameTd, pointsTd, countTd, probTd, costTd, totalTd, effTd, ratingTd);
+        targetBody.appendChild(tr);
+      });
+    }
+
+    function renderSummary() {
+      const totals = data.map(row => ({
+        ...row,
+        total: calcTotal(row),
+        efficiency: calcEfficiency(row)
+      }));
+
+      const totalPoints = totals.reduce((sum, row) => sum + row.total, 0);
+      totalPointsEl.textContent = totalPoints.toFixed(1).replace('.0', '');
+
+      const sorted = [...totals].sort((a, b) => b.efficiency - a.efficiency);
+      const best = sorted[0];
+      const worst = sorted[sorted.length - 1];
+
+      bestTargetEl.textContent = best.name;
+      bestTargetDetailsEl.textContent = `Ефективність: ${best.efficiency.toFixed(2)} | Бали: ${best.points} | Ймовірність: ${best.probability} | Складність: ${best.cost}`;
+
+      worstTargetEl.textContent = worst.name;
+      worstTargetDetailsEl.textContent = `Ефективність: ${worst.efficiency.toFixed(2)} | Бали: ${worst.points} | Ймовірність: ${worst.probability} | Складність: ${worst.cost}`;
+
+      rankingEl.innerHTML = '';
+      sorted.forEach((row, idx) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<strong>${idx + 1}. ${row.name}</strong><br><span class="small">Ефективність ${row.efficiency.toFixed(2)} · Бали ${row.points} · Ймовірність ${row.probability} · Складність ${row.cost}</span>`;
+        rankingEl.appendChild(li);
+      });
+
+      const top3 = sorted.slice(0, 3).map(r => r.name).join(', ');
+      const low3 = sorted.slice(-3).map(r => r.name).join(', ');
+      const spread = best.efficiency / Math.max(worst.efficiency, 0.01);
+
+      let biasText = 'Перекіс помірний.';
+      if (spread >= 4) {
+        biasText = 'Є сильний перекіс: окремі цілі значно вигідніші за інші.';
+      } else if (spread >= 2.2) {
+        biasText = 'Є відчутний перекіс: частина цілей стимулюється сильніше.';
+      }
+
+      summaryEl.innerHTML = `
+        За поточних параметрів система найбільше стимулює такі цілі: <strong>${top3}</strong>.<br><br>
+        Найслабше стимулюються: <strong>${low3}</strong>.<br><br>
+        Співвідношення між найвигіднішою і найменш вигідною ціллю зараз становить приблизно <strong>${spread.toFixed(2)}x</strong>. ${biasText}<br><br>
+        Це означає, що якщо підрозділ раціонально шукатиме максимум результату за вкладені ресурси, він, ймовірно, буде тяжіти до верхньої частини рейтингу.
+      `;
+    }
+
+    function render() {
+      renderTable();
+      renderSummary();
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      data = cloneDefaults();
+      saveState();
+      render();
+    });
+
+    document.getElementById('demoBtn').addEventListener('click', () => {
+      data = data.map(row => ({
+        ...row,
+        count: demoCounts[row.id] ?? row.count
+      }));
+      saveState();
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
