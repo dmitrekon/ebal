@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Прототип симулятора балансу</title>
+  <title>Симулятор e-балів з урахуванням сектору</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -13,6 +13,7 @@
       --muted: #94a3b8;
       --line: #334155;
       --accent: #38bdf8;
+      --accent-2: #7dd3fc;
       --good: #14532d;
       --mid: #713f12;
       --bad: #7f1d1d;
@@ -20,6 +21,7 @@
       --mid-b: #f59e0b;
       --bad-b: #ef4444;
       --input: #0b1220;
+      --soft: rgba(56, 189, 248, 0.08);
     }
 
     * { box-sizing: border-box; }
@@ -31,7 +33,7 @@
       min-height: 100vh;
     }
     .wrap {
-      max-width: 1400px;
+      max-width: 1560px;
       margin: 0 auto;
       padding: 24px;
     }
@@ -42,8 +44,8 @@
     .subtitle {
       color: var(--muted);
       margin-bottom: 22px;
-      line-height: 1.5;
-      max-width: 1000px;
+      line-height: 1.55;
+      max-width: 1200px;
     }
     .toolbar {
       display: flex;
@@ -64,9 +66,14 @@
       background: #cbd5e1;
       color: #111827;
     }
-    .grid {
+    .layout {
       display: grid;
       grid-template-columns: 2.1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .left-col, .right-col {
+      display: grid;
       gap: 20px;
     }
     .card {
@@ -76,17 +83,67 @@
       padding: 18px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.25);
     }
-    .card h2 {
+    .card h2, .card h3 {
       margin-top: 0;
-      font-size: 20px;
     }
-    .table-wrap {
-      overflow-x: auto;
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
     }
+    .field {
+      background: rgba(31, 41, 55, 0.55);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .field select,
+    .field input[type="number"] {
+      width: 100%;
+      padding: 10px 11px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: var(--input);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .hint {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: rgba(31, 41, 55, 0.7);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .kpi .label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .kpi .value {
+      font-size: 28px;
+      font-weight: 700;
+    }
+    .table-wrap { overflow-x: auto; }
     table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 980px;
+      min-width: 1450px;
     }
     th, td {
       border-bottom: 1px solid var(--line);
@@ -96,26 +153,17 @@
     }
     th {
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      background: rgba(31, 41, 55, 0.7);
+      background: rgba(31, 41, 55, 0.82);
       position: sticky;
       top: 0;
+      z-index: 1;
     }
     td.label {
       font-weight: 700;
       white-space: nowrap;
-    }
-    input[type="number"] {
-      width: 100%;
-      min-width: 90px;
-      padding: 9px 10px;
-      border-radius: 10px;
-      border: 1px solid #475569;
-      background: var(--input);
-      color: var(--text);
-      font-size: 14px;
     }
     .row-tag {
       display: inline-block;
@@ -128,45 +176,11 @@
     .good { background: rgba(20, 83, 45, 0.35); color: #bbf7d0; border-color: rgba(34,197,94,0.4); }
     .mid  { background: rgba(113, 63, 18, 0.35); color: #fde68a; border-color: rgba(245,158,11,0.4); }
     .bad  { background: rgba(127, 29, 29, 0.35); color: #fecaca; border-color: rgba(239,68,68,0.4); }
-
-    .stats {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-    }
-    .stat {
-      background: rgba(31, 41, 55, 0.7);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 14px;
-    }
-    .stat .label {
-      color: var(--muted);
-      font-size: 13px;
-      margin-bottom: 6px;
-    }
-    .stat .value {
-      font-size: 28px;
-      font-weight: 700;
-    }
+    .neutral { background: rgba(51,65,85,0.45); color: #cbd5e1; border-color: rgba(148,163,184,0.35); }
     .small {
       color: var(--muted);
       font-size: 13px;
-      line-height: 1.5;
-    }
-    .ranking {
-      margin: 0;
-      padding-left: 18px;
-    }
-    .ranking li {
-      margin-bottom: 10px;
-      line-height: 1.45;
-    }
-    .footer-note {
-      margin-top: 14px;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.5;
+      line-height: 1.55;
     }
     .formula {
       background: rgba(56, 189, 248, 0.08);
@@ -176,70 +190,143 @@
       margin-top: 12px;
       color: #bae6fd;
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 1.6;
     }
-    @media (max-width: 1080px) {
-      .grid { grid-template-columns: 1fr; }
+    .ranking {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .ranking li {
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+    .summary-box {
+      background: var(--soft);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .legend {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .legend-item {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    @media (max-width: 1200px) {
+      .layout { grid-template-columns: 1fr; }
+      .controls-grid, .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 700px) {
+      .wrap { padding: 14px; }
+      h1 { font-size: 26px; }
+      .controls-grid, .kpi-grid { grid-template-columns: 1fr; }
+      button { width: 100%; }
+      .toolbar { flex-direction: column; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>Прототип симулятора балансу</h1>
+    <h1>Симулятор e-балів з урахуванням сектору</h1>
     <div class="subtitle">
-      Це демонстраційний прототип для тестування ідеї. Тут можна вручну змінювати бали, кількість уражень, ймовірність успіху та умовну складність дії. Прототип одночасно показує простий підрахунок балів і натяк на баланс системи — що стає найвигіднішим за поточних параметрів.
+      Оновлена версія прототипу. Тут бали залежать не лише від типу цілі, а й від обстановки в секторі, пріоритетів командування, стану оборони та анти-фарму. Це дозволяє побачити, які саме дії система реально стимулює в конкретний момент.
     </div>
 
     <div class="toolbar">
       <button id="resetBtn">Скинути до базових значень</button>
-      <button id="demoBtn" class="secondary">Заповнити тестовим сценарієм</button>
+      <button id="demoInfantryBtn" class="secondary">Сценарій: прорив піхоти</button>
+      <button id="demoArtilleryBtn" class="secondary">Сценарій: тиск артилерії</button>
     </div>
 
-    <div class="grid">
-      <div class="card">
-        <h2>Таблиця цілей</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Ціль</th>
-                <th>Бали за ціль</th>
-                <th>Кількість уражень</th>
-                <th>Ймовірність успіху</th>
-                <th>Складність / вартість</th>
-                <th>Сума балів</th>
-                <th>Ефективність</th>
-                <th>Оцінка</th>
-              </tr>
-            </thead>
-            <tbody id="targetBody"></tbody>
-          </table>
+    <div class="layout">
+      <div class="left-col">
+        <div class="card">
+          <h2>Командні параметри сектору</h2>
+          <div class="controls-grid">
+            <div class="field">
+              <label for="sectorStatus">Стан сектору</label>
+              <select id="sectorStatus"></select>
+              <div class="hint">Впливає на загальний множник. Чим гірша ситуація, тим сильніше система штрафує непотрібний фарм.</div>
+            </div>
+            <div class="field">
+              <label for="priorityTarget">Пріоритет командування</label>
+              <select id="priorityTarget"></select>
+              <div class="hint">Головний тип цілі, який зараз найбільше впливає на утримання сектору.</div>
+            </div>
+            <div class="field">
+              <label for="priorityBonus">Бонус за пріоритет, %</label>
+              <input id="priorityBonus" type="number" min="0" max="500" step="5" />
+              <div class="hint">Додається тільки до пріоритетної цілі.</div>
+            </div>
+            <div class="field">
+              <label for="antiFarmStrength">Сила анти-фарму, %</label>
+              <input id="antiFarmStrength" type="number" min="0" max="90" step="5" />
+              <div class="hint">Кожне додаткове ураження того ж типу зменшує цінність наступних.</div>
+            </div>
+          </div>
+
+          <div class="formula">
+            <strong>Ключова логіка:</strong><br>
+            ✓ <strong>Динамічна цінність</strong> = базові бали × контекстний множник цілі<br>
+            ✓ <strong>Пріоритети від командування</strong> додають бонус лише потрібним цілям<br>
+            ✓ <strong>Множник сектору</strong> підсилює або знецінює результат залежно від стану оборони<br>
+            ✓ <strong>Анти-фарм</strong> зменшує вигоду від повторного ураження одного й того ж типу цілі
+          </div>
         </div>
-        <div class="formula">
-          <strong>Логіка прототипу:</strong><br>
-          ✓ <strong>Сума балів</strong> = бали × кількість уражень<br>
-          ✓ <strong>Ефективність</strong> = (бали × ймовірність) / складність<br>
-          Це не “істина”, а лише перша проста модель, яка дозволяє побачити потенційні перекоси.
+
+        <div class="card">
+          <h2>Таблиця цілей</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ціль</th>
+                  <th>Базові бали</th>
+                  <th>Уражень</th>
+                  <th>Ймовірність успіху</th>
+                  <th>Складність</th>
+                  <th>Множник контексту</th>
+                  <th>Пріоритет</th>
+                  <th>Анти-фарм</th>
+                  <th>Ефективні бали / 1 ураження</th>
+                  <th>Підсумок</th>
+                  <th>Ефективність</th>
+                  <th>Оцінка</th>
+                </tr>
+              </thead>
+              <tbody id="targetBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
-      <div class="stats">
+      <div class="right-col">
         <div class="card">
           <h2>Підсумки</h2>
-          <div class="stat">
-            <div class="label">Загальна сума набраних балів</div>
-            <div class="value" id="totalPoints">0</div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="label">Підсумкові бали</div>
+              <div class="value" id="totalPoints">0</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Множник сектору</div>
+              <div class="value" id="sectorMultiplier">1.00×</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Найвигідніша ціль</div>
+              <div class="value" id="bestTarget">—</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Найслабша ціль</div>
+              <div class="value" id="worstTarget">—</div>
+            </div>
           </div>
-          <div class="stat">
-            <div class="label">Найвигідніша ціль</div>
-            <div class="value" id="bestTarget">—</div>
-            <div class="small" id="bestTargetDetails"></div>
-          </div>
-          <div class="stat">
-            <div class="label">Найменш вигідна ціль</div>
-            <div class="value" id="worstTarget">—</div>
-            <div class="small" id="worstTargetDetails"></div>
-          </div>
+          <div class="summary-box small" id="headlineSummary"></div>
         </div>
 
         <div class="card">
@@ -250,8 +337,10 @@
         <div class="card">
           <h2>Автоматичний висновок</h2>
           <div id="summary" class="small"></div>
-          <div class="footer-note">
-            Ідея цього блоку — не дати “правильну відповідь”, а швидко показати, що система стимулює за поточної конфігурації.
+          <div class="legend">
+            <div class="legend-item">✓ <strong>Добре</strong>: система штовхає виконавця в потрібний для сектору бік.</div>
+            <div class="legend-item">✓ <strong>Середньо</strong>: потрібна корекція пріоритетів або анти-фарму.</div>
+            <div class="legend-item">✓ <strong>Слабо</strong>: підрозділ все ще мотивований фармити не ті цілі.</div>
           </div>
         </div>
       </div>
@@ -259,60 +348,128 @@
   </div>
 
   <script>
-    const defaultData = [
-      { id: 'infantry', name: 'Піхота', points: 6, count: 10, probability: 0.85, cost: 1 },
-      { id: 'pickup', name: 'Автомобіль / пікап', points: 10, count: 3, probability: 0.7, cost: 1.5 },
-      { id: 'ifv', name: 'ББМ', points: 18, count: 2, probability: 0.5, cost: 2.5 },
-      { id: 'tank', name: 'Танк', points: 40, count: 1, probability: 0.25, cost: 4 },
-      { id: 'artillery', name: 'Артилерія / гармата', points: 24, count: 2, probability: 0.45, cost: 3 },
-      { id: 'mlrs', name: 'РСЗВ', points: 50, count: 0, probability: 0.18, cost: 4.5 },
-      { id: 'depot', name: 'Склад / логістика', points: 30, count: 1, probability: 0.35, cost: 3 },
-      { id: 'uavcrew', name: 'Розрахунок БПЛА / оператори', points: 14, count: 2, probability: 0.6, cost: 2 }
-    ];
-
-    const demoCounts = {
-      infantry: 14,
-      pickup: 4,
-      ifv: 3,
-      tank: 1,
-      artillery: 2,
-      mlrs: 1,
-      depot: 1,
-      uavcrew: 3
+    const targetMeta = {
+      infantry:  { context: { stable: 0.9, pressured: 1.15, critical: 1.75 }, label: 'Піхота' },
+      pickup:    { context: { stable: 1.0, pressured: 1.0, critical: 0.95 }, label: 'Автомобіль / пікап' },
+      ifv:       { context: { stable: 1.0, pressured: 1.1, critical: 1.15 }, label: 'ББМ' },
+      tank:      { context: { stable: 1.1, pressured: 1.0, critical: 0.85 }, label: 'Танк' },
+      artillery: { context: { stable: 1.1, pressured: 1.4, critical: 1.6 }, label: 'Артилерія / гармата' },
+      mlrs:      { context: { stable: 1.0, pressured: 1.35, critical: 1.5 }, label: 'РСЗВ' },
+      depot:     { context: { stable: 1.2, pressured: 0.95, critical: 0.8 }, label: 'Склад / логістика' },
+      uavcrew:   { context: { stable: 1.0, pressured: 1.2, critical: 1.25 }, label: 'Розрахунок БПЛА / оператори' }
     };
 
-    let data = loadState();
+    const defaultData = [
+      { id: 'infantry', name: 'Піхота', points: 6, count: 10, probability: 0.85, cost: 1.0 },
+      { id: 'pickup', name: 'Автомобіль / пікап', points: 10, count: 3, probability: 0.7, cost: 1.5 },
+      { id: 'ifv', name: 'ББМ', points: 18, count: 2, probability: 0.5, cost: 2.5 },
+      { id: 'tank', name: 'Танк', points: 40, count: 1, probability: 0.25, cost: 4.0 },
+      { id: 'artillery', name: 'Артилерія / гармата', points: 24, count: 2, probability: 0.45, cost: 3.0 },
+      { id: 'mlrs', name: 'РСЗВ', points: 50, count: 0, probability: 0.18, cost: 4.5 },
+      { id: 'depot', name: 'Склад / логістика', points: 30, count: 1, probability: 0.35, cost: 3.0 },
+      { id: 'uavcrew', name: 'Розрахунок БПЛА / оператори', points: 14, count: 2, probability: 0.6, cost: 2.0 }
+    ];
 
-    const targetBody = document.getElementById('targetBody');
-    const totalPointsEl = document.getElementById('totalPoints');
-    const bestTargetEl = document.getElementById('bestTarget');
-    const bestTargetDetailsEl = document.getElementById('bestTargetDetails');
-    const worstTargetEl = document.getElementById('worstTarget');
-    const worstTargetDetailsEl = document.getElementById('worstTargetDetails');
-    const rankingEl = document.getElementById('ranking');
-    const summaryEl = document.getElementById('summary');
+    const defaultSettings = {
+      sectorStatus: 'pressured',
+      priorityTarget: 'infantry',
+      priorityBonus: 120,
+      antiFarmStrength: 15
+    };
 
-    function cloneDefaults() {
-      return JSON.parse(JSON.stringify(defaultData));
-    }
+    const sectorStatuses = {
+      stable:    { label: 'Стабільний сектор', multiplier: 1.0, description: 'Оборона тримається. Штрафи за неідеальні рішення мінімальні.' },
+      pressured: { label: 'Сектор під тиском', multiplier: 0.82, description: 'Сектор тримається, але неправильний фокус уже шкодить загальному результату.' },
+      critical:  { label: 'Критична ситуація', multiplier: 0.58, description: 'Утримання сектору важливіше за фарм. Непотрібні дії різко знецінюються.' }
+    };
+
+    const demoInfantry = {
+      settings: { sectorStatus: 'critical', priorityTarget: 'infantry', priorityBonus: 180, antiFarmStrength: 20 },
+      counts: { infantry: 14, pickup: 4, ifv: 2, tank: 2, artillery: 1, mlrs: 0, depot: 0, uavcrew: 2 }
+    };
+
+    const demoArtillery = {
+      settings: { sectorStatus: 'pressured', priorityTarget: 'artillery', priorityBonus: 140, antiFarmStrength: 15 },
+      counts: { infantry: 7, pickup: 2, ifv: 2, tank: 1, artillery: 4, mlrs: 1, depot: 1, uavcrew: 3 }
+    };
+
+    function deepClone(x) { return JSON.parse(JSON.stringify(x)); }
 
     function loadState() {
       try {
-        const raw = localStorage.getItem('balance-simulator-v1');
-        if (!raw) return cloneDefaults();
+        const raw = localStorage.getItem('e-baly-sector-sim-v2');
+        if (!raw) return { data: deepClone(defaultData), settings: { ...defaultSettings } };
         const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed) || parsed.length !== defaultData.length) return cloneDefaults();
-        return parsed.map((row, index) => ({
-          ...defaultData[index],
-          ...row
-        }));
+        return {
+          data: Array.isArray(parsed.data) ? defaultData.map((row, i) => ({ ...row, ...(parsed.data[i] || {}) })) : deepClone(defaultData),
+          settings: { ...defaultSettings, ...(parsed.settings || {}) }
+        };
       } catch {
-        return cloneDefaults();
+        return { data: deepClone(defaultData), settings: { ...defaultSettings } };
       }
     }
 
+    let state = loadState();
+    let data = state.data;
+    let settings = state.settings;
+
+    const targetBody = document.getElementById('targetBody');
+    const totalPointsEl = document.getElementById('totalPoints');
+    const sectorMultiplierEl = document.getElementById('sectorMultiplier');
+    const bestTargetEl = document.getElementById('bestTarget');
+    const worstTargetEl = document.getElementById('worstTarget');
+    const rankingEl = document.getElementById('ranking');
+    const summaryEl = document.getElementById('summary');
+    const headlineSummaryEl = document.getElementById('headlineSummary');
+
+    const sectorStatusSelect = document.getElementById('sectorStatus');
+    const priorityTargetSelect = document.getElementById('priorityTarget');
+    const priorityBonusInput = document.getElementById('priorityBonus');
+    const antiFarmStrengthInput = document.getElementById('antiFarmStrength');
+
     function saveState() {
-      localStorage.setItem('balance-simulator-v1', JSON.stringify(data));
+      localStorage.setItem('e-baly-sector-sim-v2', JSON.stringify({ data, settings }));
+    }
+
+    function populateControls() {
+      sectorStatusSelect.innerHTML = Object.entries(sectorStatuses).map(([id, item]) => `<option value="${id}">${item.label}</option>`).join('');
+      priorityTargetSelect.innerHTML = data.map(row => `<option value="${row.id}">${row.name}</option>`).join('');
+
+      sectorStatusSelect.value = settings.sectorStatus;
+      priorityTargetSelect.value = settings.priorityTarget;
+      priorityBonusInput.value = settings.priorityBonus;
+      antiFarmStrengthInput.value = settings.antiFarmStrength;
+
+      sectorStatusSelect.addEventListener('change', e => {
+        settings.sectorStatus = e.target.value;
+        saveState();
+        render();
+      });
+      priorityTargetSelect.addEventListener('change', e => {
+        settings.priorityTarget = e.target.value;
+        saveState();
+        render();
+      });
+      priorityBonusInput.addEventListener('input', e => {
+        settings.priorityBonus = clampNumber(e.target.value, 0, 500, 0);
+        e.target.value = settings.priorityBonus;
+        saveState();
+        render();
+      });
+      antiFarmStrengthInput.addEventListener('input', e => {
+        settings.antiFarmStrength = clampNumber(e.target.value, 0, 90, 0);
+        e.target.value = settings.antiFarmStrength;
+        saveState();
+        render();
+      });
+    }
+
+    function clampNumber(value, min, max, fallback) {
+      let val = parseFloat(value);
+      if (Number.isNaN(val)) val = fallback;
+      if (val < min) val = min;
+      if (val > max) val = max;
+      return val;
     }
 
     function numberInput(value, step, min, max, field, rowIndex) {
@@ -323,40 +480,66 @@
       if (min !== undefined) input.min = min;
       if (max !== undefined) input.max = max;
       input.addEventListener('input', (e) => {
-        let val = parseFloat(e.target.value);
-        if (Number.isNaN(val)) val = 0;
-        if (min !== undefined && val < min) val = min;
-        if (max !== undefined && val > max) val = max;
+        const val = clampNumber(e.target.value, min ?? -Infinity, max ?? Infinity, 0);
         data[rowIndex][field] = val;
+        e.target.value = val;
         saveState();
         render();
       });
       return input;
     }
 
+    function getContextMultiplier(row) {
+      return targetMeta[row.id]?.context?.[settings.sectorStatus] ?? 1;
+    }
+
+    function getPriorityMultiplier(row) {
+      return row.id === settings.priorityTarget ? (1 + settings.priorityBonus / 100) : 1;
+    }
+
+    function getAntiFarmMultiplier(row) {
+      const hitsBeyondFirst = Math.max(0, row.count - 1);
+      const raw = 1 - hitsBeyondFirst * (settings.antiFarmStrength / 100);
+      return Math.max(0.25, raw);
+    }
+
+    function getSectorMultiplier(row) {
+      const sectorBase = sectorStatuses[settings.sectorStatus].multiplier;
+      const priorityShare = row.id === settings.priorityTarget ? 1 : 0.65;
+      return sectorBase * priorityShare;
+    }
+
+    function calcPerKillPoints(row) {
+      return row.points * getContextMultiplier(row) * getPriorityMultiplier(row) * getAntiFarmMultiplier(row) * getSectorMultiplier(row);
+    }
+
     function calcTotal(row) {
-      return row.points * row.count;
+      return calcPerKillPoints(row) * row.count;
     }
 
     function calcEfficiency(row) {
       const safeCost = row.cost <= 0 ? 0.01 : row.cost;
-      return (row.points * row.probability) / safeCost;
+      return (calcPerKillPoints(row) * row.probability) / safeCost;
     }
 
     function getRatingClass(eff) {
-      if (eff >= 6) return { cls: 'good', label: 'Дуже вигідно' };
-      if (eff >= 3) return { cls: 'mid', label: 'Середньо' };
-      return { cls: 'bad', label: 'Слабо вигідно' };
+      if (eff >= 8) return { cls: 'good', label: 'Сильно стимулюється' };
+      if (eff >= 4) return { cls: 'mid', label: 'Помірно стимулюється' };
+      return { cls: 'bad', label: 'Слабо стимулюється' };
     }
 
     function renderTable() {
       targetBody.innerHTML = '';
       data.forEach((row, index) => {
-        const tr = document.createElement('tr');
-
         const total = calcTotal(row);
         const efficiency = calcEfficiency(row);
         const rating = getRatingClass(efficiency);
+
+        const tr = document.createElement('tr');
+        const contextMultiplier = getContextMultiplier(row);
+        const priorityMultiplier = getPriorityMultiplier(row);
+        const antiFarmMultiplier = getAntiFarmMultiplier(row);
+        const perKill = calcPerKillPoints(row);
 
         const nameTd = document.createElement('td');
         nameTd.className = 'label';
@@ -374,8 +557,23 @@
         const costTd = document.createElement('td');
         costTd.appendChild(numberInput(row.cost, '0.1', 0.1, 999, 'cost', index));
 
+        const contextTd = document.createElement('td');
+        contextTd.textContent = `${contextMultiplier.toFixed(2)}×`;
+
+        const priorityTd = document.createElement('td');
+        const pTag = document.createElement('span');
+        pTag.className = `row-tag ${row.id === settings.priorityTarget ? 'good' : 'neutral'}`;
+        pTag.textContent = row.id === settings.priorityTarget ? `+${Math.round((priorityMultiplier - 1) * 100)}%` : 'Ні';
+        priorityTd.appendChild(pTag);
+
+        const antiFarmTd = document.createElement('td');
+        antiFarmTd.textContent = `${antiFarmMultiplier.toFixed(2)}×`;
+
+        const perKillTd = document.createElement('td');
+        perKillTd.textContent = perKill.toFixed(1);
+
         const totalTd = document.createElement('td');
-        totalTd.textContent = total.toFixed(1).replace('.0', '');
+        totalTd.textContent = total.toFixed(1);
 
         const effTd = document.createElement('td');
         effTd.textContent = efficiency.toFixed(2);
@@ -386,7 +584,7 @@
         tag.textContent = rating.label;
         ratingTd.appendChild(tag);
 
-        tr.append(nameTd, pointsTd, countTd, probTd, costTd, totalTd, effTd, ratingTd);
+        tr.append(nameTd, pointsTd, countTd, probTd, costTd, contextTd, priorityTd, antiFarmTd, perKillTd, totalTd, effTd, ratingTd);
         targetBody.appendChild(tr);
       });
     }
@@ -395,46 +593,70 @@
       const totals = data.map(row => ({
         ...row,
         total: calcTotal(row),
-        efficiency: calcEfficiency(row)
+        efficiency: calcEfficiency(row),
+        perKill: calcPerKillPoints(row),
+        contextMultiplier: getContextMultiplier(row),
+        priorityMultiplier: getPriorityMultiplier(row),
+        antiFarmMultiplier: getAntiFarmMultiplier(row)
       }));
 
       const totalPoints = totals.reduce((sum, row) => sum + row.total, 0);
-      totalPointsEl.textContent = totalPoints.toFixed(1).replace('.0', '');
+      totalPointsEl.textContent = totalPoints.toFixed(1);
+      sectorMultiplierEl.textContent = `${sectorStatuses[settings.sectorStatus].multiplier.toFixed(2)}×`;
 
       const sorted = [...totals].sort((a, b) => b.efficiency - a.efficiency);
       const best = sorted[0];
       const worst = sorted[sorted.length - 1];
-
       bestTargetEl.textContent = best.name;
-      bestTargetDetailsEl.textContent = `Ефективність: ${best.efficiency.toFixed(2)} | Бали: ${best.points} | Ймовірність: ${best.probability} | Складність: ${best.cost}`;
-
       worstTargetEl.textContent = worst.name;
-      worstTargetDetailsEl.textContent = `Ефективність: ${worst.efficiency.toFixed(2)} | Бали: ${worst.points} | Ймовірність: ${worst.probability} | Складність: ${worst.cost}`;
 
       rankingEl.innerHTML = '';
       sorted.forEach((row, idx) => {
         const li = document.createElement('li');
-        li.innerHTML = `<strong>${idx + 1}. ${row.name}</strong><br><span class="small">Ефективність ${row.efficiency.toFixed(2)} · Бали ${row.points} · Ймовірність ${row.probability} · Складність ${row.cost}</span>`;
+        li.innerHTML = `<strong>${idx + 1}. ${row.name}</strong><br><span class="small">Ефективність ${row.efficiency.toFixed(2)} · ефективні бали ${row.perKill.toFixed(1)} · контекст ${row.contextMultiplier.toFixed(2)}× · анти-фарм ${row.antiFarmMultiplier.toFixed(2)}×</span>`;
         rankingEl.appendChild(li);
       });
 
       const top3 = sorted.slice(0, 3).map(r => r.name).join(', ');
       const low3 = sorted.slice(-3).map(r => r.name).join(', ');
       const spread = best.efficiency / Math.max(worst.efficiency, 0.01);
+      const priorityBest = best.id === settings.priorityTarget;
+      const priorityRank = sorted.findIndex(row => row.id === settings.priorityTarget) + 1;
+      const sectorText = sectorStatuses[settings.sectorStatus].description;
 
-      let biasText = 'Перекіс помірний.';
-      if (spread >= 4) {
-        biasText = 'Є сильний перекіс: окремі цілі значно вигідніші за інші.';
-      } else if (spread >= 2.2) {
-        biasText = 'Є відчутний перекіс: частина цілей стимулюється сильніше.';
-      }
+      headlineSummaryEl.innerHTML = `
+        Зараз сектор у стані: <strong>${sectorStatuses[settings.sectorStatus].label}</strong>.<br>
+        Пріоритет командування: <strong>${data.find(x => x.id === settings.priorityTarget).name}</strong>.<br>
+        Пріоритетна ціль зараз займає <strong>${priorityRank}-е місце</strong> у рейтингу ефективності.
+      `;
+
+      let verdict = 'Система ще не повністю перенаправляє вогонь у потрібний бік.';
+      if (priorityRank === 1) verdict = 'Система добре штовхає виконавця по цілях, які важливі для сектора.';
+      else if (priorityRank <= 3) verdict = 'Система частково працює, але пріоритетні цілі ще можна підсилити.';
 
       summaryEl.innerHTML = `
-        За поточних параметрів система найбільше стимулює такі цілі: <strong>${top3}</strong>.<br><br>
-        Найслабше стимулюються: <strong>${low3}</strong>.<br><br>
-        Співвідношення між найвигіднішою і найменш вигідною ціллю зараз становить приблизно <strong>${spread.toFixed(2)}x</strong>. ${biasText}<br><br>
-        Це означає, що якщо підрозділ раціонально шукатиме максимум результату за вкладені ресурси, він, ймовірно, буде тяжіти до верхньої частини рейтингу.
+        Найбільше система стимулює: <strong>${top3}</strong>.<br><br>
+        Найменше система стимулює: <strong>${low3}</strong>.<br><br>
+        Пріоритетна для командування ціль — <strong>${data.find(x => x.id === settings.priorityTarget).name}</strong>. Вона зараз <strong>${priorityRank}-а</strong> за вигідністю.${priorityBest ? ' Це хороший сигнал: підрозділу вигідно бити саме туди, куди потрібно сектору.' : ' Це сигнал, що поточних бонусів або штрафів ще недостатньо.'}<br><br>
+        Співвідношення між найвигіднішою і найменш вигідною ціллю: <strong>${spread.toFixed(2)}×</strong>.<br><br>
+        <strong>Висновок:</strong> ${verdict}<br><br>
+        <strong>Пояснення стану сектору:</strong> ${sectorText}
       `;
+    }
+
+    function applyScenario(scenario) {
+      settings = { ...settings, ...scenario.settings };
+      data = data.map(row => ({ ...row, count: scenario.counts[row.id] ?? row.count }));
+      syncControlValues();
+      saveState();
+      render();
+    }
+
+    function syncControlValues() {
+      sectorStatusSelect.value = settings.sectorStatus;
+      priorityTargetSelect.value = settings.priorityTarget;
+      priorityBonusInput.value = settings.priorityBonus;
+      antiFarmStrengthInput.value = settings.antiFarmStrength;
     }
 
     function render() {
@@ -443,20 +665,17 @@
     }
 
     document.getElementById('resetBtn').addEventListener('click', () => {
-      data = cloneDefaults();
+      data = deepClone(defaultData);
+      settings = { ...defaultSettings };
+      syncControlValues();
       saveState();
       render();
     });
 
-    document.getElementById('demoBtn').addEventListener('click', () => {
-      data = data.map(row => ({
-        ...row,
-        count: demoCounts[row.id] ?? row.count
-      }));
-      saveState();
-      render();
-    });
+    document.getElementById('demoInfantryBtn').addEventListener('click', () => applyScenario(demoInfantry));
+    document.getElementById('demoArtilleryBtn').addEventListener('click', () => applyScenario(demoArtillery));
 
+    populateControls();
     render();
   </script>
 </body>
